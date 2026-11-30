@@ -206,7 +206,14 @@ body {
 
 /* Skan paragonu: input file schowany wizualnie (nie hidden — klik z label
    musi otwierać aparat/galerię także w WebView aplikacji HA). */
-.scan-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.scan-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin-bottom: 12px;
+}
+.btn-icon {
+  width: 18px; height: 18px; margin-right: 4px;
+  vertical-align: -4px; fill: currentColor;
+}
 .visually-hidden {
   position: absolute; width: 1px; height: 1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;

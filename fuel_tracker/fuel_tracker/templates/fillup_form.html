@@ -5,9 +5,16 @@
 <div class="page-head"><h1 id="form-title">Nowe tankowanie</h1></div>
 <form class="card form" id="fillup-form" data-edit-id="{{ edit_id }}">
   <div class="scan-row">
-    <label class="btn" for="receipt-input">📷 Zeskanuj paragon</label>
-    <input type="file" id="receipt-input" accept="image/*"
-           capture="environment" class="visually-hidden">
+    <label class="btn" for="receipt-camera">
+      <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4,4H7L9,2H15L17,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4M12,7A5,5 0 0,0 7,12A5,5 0 0,0 12,17A5,5 0 0,0 17,12A5,5 0 0,0 12,7M12,9A3,3 0 0,1 15,12A3,3 0 0,1 12,15A3,3 0 0,1 9,12A3,3 0 0,1 12,9Z"/></svg>
+      Zrób zdjęcie</label>
+    <input type="file" id="receipt-camera" accept="image/*"
+           capture="environment" class="visually-hidden receipt-file">
+    <label class="btn" for="receipt-gallery">
+      <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5,13.5L11,16.5L14.5,12L19,18H5M21,19V5C21,3.89 20.1,3 19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19Z"/></svg>
+      Z galerii</label>
+    <input type="file" id="receipt-gallery" accept="image/*"
+           class="visually-hidden receipt-file">
     <span class="muted" id="scan-status"></span>
   </div>
   <label>Data i godzina

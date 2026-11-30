@@ -60,6 +60,92 @@ def test_normalize_fiscal_receipt_with_fluids():
     assert n["non_fuel_total"] == 59.98
 
 
+# ── grupy towarowe na dowodzie Flota (1.1.0) ───────────────────────────────
+# Dowód bywa wielopozycyjny: tylko grupa 0003 to paliwo (limit firmy).
+
+def _mixed_fleet(*groups):
+    # Model zwykle bierze łączną Kwotę i sumę ilości jako "paliwo".
+    return dict(FLEET_PARSED, fuel_volume_l=22.0, fuel_total=250.0,
+                fleet_groups=list(groups))
+
+
+FUEL_GROUP = {"group": "0003", "quantity": 20.0, "value": 130.0}
+FLUID_GROUP = {"group": "0012", "quantity": 2.0, "value": 120.0}
+
+
+def test_normalize_fleet_groups_split_fuel_from_fluids():
+    n = receipts.normalize(_mixed_fleet(FLUID_GROUP, FUEL_GROUP), "PB95")
+    assert n["volume_l"] == 20.0
+    assert n["total_cost"] == 130.0
+    assert n["price_per_l"] == 6.5
+    assert n["non_fuel_items"] == [{"description": "Płyny", "total": 120.0}]
+    assert n["non_fuel_total"] == 120.0
+
+
+def test_normalize_fleet_groups_do_not_double_count_model_items():
+    parsed = _mixed_fleet(FUEL_GROUP, FLUID_GROUP)
+    parsed["non_fuel_items"] = [{"description": "0012", "total": 120.0}]
+    assert receipts.normalize(parsed, "PB95")["non_fuel_total"] == 120.0
+
+
+def test_normalize_fleet_fuel_only_group():
+    n = receipts.normalize(_mixed_fleet(FUEL_GROUP), "PB95")
+    assert n["total_cost"] == 130.0
+    assert n["non_fuel_items"] == []
+
+
+def test_normalize_fleet_unknown_group_and_unpadded_number():
+    n = receipts.normalize(_mixed_fleet(
+        {"group": "3", "quantity": "20", "value": "130,00"},
+        {"group": "0099", "quantity": 1, "value": 15.0}), "PB95")
+    assert n["total_cost"] == 130.0
+    assert n["non_fuel_items"] == [{"description": "Grupa 0099", "total": 15.0}]
+
+
+def test_normalize_fluids_only_receipt_leaves_fuel_empty():
+    n = receipts.normalize(_mixed_fleet(FLUID_GROUP), "PB95")
+    assert n["total_cost"] is None
+    assert n["volume_l"] is None
+    assert n["price_per_l"] is None
+    assert n["non_fuel_total"] == 120.0
+
+
+def test_normalize_unrecognised_groups_keep_model_values():
+    # Bez 0003 i z nieznaną grupą (inne paliwo?) nie zgadujemy.
+    n = receipts.normalize(_mixed_fleet(
+        {"group": "0099", "quantity": 22.0, "value": 250.0}), "PB95")
+    assert n["total_cost"] == 250.0
+    assert n["volume_l"] == 22.0
+    assert n["non_fuel_items"] == []
+
+
+def test_normalize_fuel_group_without_quantity_keeps_fuel_value():
+    n = receipts.normalize(_mixed_fleet(
+        {"group": "0003", "quantity": 0, "value": 130.0}, FLUID_GROUP), "PB95")
+    assert n["total_cost"] == 130.0
+    assert n["volume_l"] is None
+    assert n["non_fuel_total"] == 120.0
+
+
+@pytest.mark.parametrize("groups", [["0003"], "0003: 20", {"group": "0003"}, 5])
+def test_normalize_tolerates_malformed_fleet_groups(groups):
+    n = receipts.normalize(dict(FLEET_PARSED, fleet_groups=groups), "PB95")
+    assert n["total_cost"] == 300.30
+
+
+def test_normalize_group_number_as_float():
+    n = receipts.normalize(_mixed_fleet(
+        dict(FUEL_GROUP, group=3.0), dict(FLUID_GROUP, group=12.0)), "PB95")
+    assert n["total_cost"] == 130.0
+    assert n["non_fuel_items"] == [{"description": "Płyny", "total": 120.0}]
+
+
+def test_prompt_and_structure_ask_for_fleet_groups():
+    assert "fleet_groups" in receipts.STRUCTURE["properties"]
+    assert "fleet_groups" in receipts.STRUCTURE["required"]
+    assert "fleet_groups" in receipts.PROMPT
+
+
 def test_normalize_tolerates_garbage():
     n = receipts.normalize({"receipt_type": "other", "date": "brak",
                             "currency": "", "fuel_volume_l": "x",

@@ -284,12 +284,12 @@ window.FT = (function () {
 
     // Skan paragonu: zdjęcie → api/receipts/parse (llmvision) → prefill pól.
     // Nigdy auto-zapis — użytkownik weryfikuje i klika Zapisz.
-    const scanInput = document.getElementById("receipt-input");
     const scanStatus = document.getElementById("scan-status");
     const extrasBox = document.getElementById("receipt-extras");
     let attachmentId = null;
     let receiptExtras = null;
-    scanInput.addEventListener("change", async () => {
+    const onReceiptPicked = async (event) => {
+      const scanInput = event.target;
       const file = scanInput.files[0];
       if (!file) return;
       scanStatus.textContent = "Analizuję paragon…";
@@ -346,7 +346,10 @@ window.FT = (function () {
       } finally {
         scanInput.value = "";
       }
-    });
+    };
+    for (const input of form.querySelectorAll(".receipt-file")) {
+      input.addEventListener("change", onReceiptPicked);
+    }
 
     if (editId) {
       document.getElementById("form-title").textContent = "Edycja tankowania";

@@ -17,8 +17,9 @@ pełnymi bakami, sensory MQTT discovery i mobilny web UI po polsku przez ingress
 - **Dziennik tankowań** — data, odometr, litry, cena/L, kwota (2 z 3 pól
   wyliczają trzecie), pełny/częściowy bak, pominięte tankowanie, stacja, GPS,
   notatki; edycja i usuwanie.
-- **Parser paragonów ze zdjęcia (LLM vision)** — „📷 Zeskanuj paragon"
-  w formularzu: w aplikacji mobilnej HA otwiera aparat, działa też galeria.
+- **Parser paragonów ze zdjęcia (LLM vision)** — „Zrób zdjęcie" (aparat)
+  albo „Z galerii" w formularzu. Na dowodzie wydania FLOTA z kilkoma grupami do
+  tankowania trafia tylko paliwo, płyny są osobnym wydatkiem.
   **Od 0.15.0 łańcuch trzech niezależnych providerów** — Gemini bezpośrednio
   (klucz w opcjach add-onu) → lokalny router OpenAI-compatible (np. freellmapi)
   → istniejąca integracja `llmvision` (provider wykrywany automatycznie) jako

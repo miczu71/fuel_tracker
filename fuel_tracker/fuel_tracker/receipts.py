@@ -57,6 +57,11 @@ _ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 # model był od jakiegoś czasu martwy, patrz docs/PLAN-0.15.0-vision.md.
 MODELS = ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite")
 
+# Grupy towarowe na dowodzie wydania FLOTA ("Nr grupy"). Tylko grupy paliwowe
+# liczą się do tankowania (i limitu firmy); reszta to osobny wydatek.
+FLEET_FUEL_GROUPS = {"0003"}
+FLEET_GROUP_NAMES = {"0012": "Płyny"}
+
 # Schemat wymuszany na modelu (llmvision structure). Bez additionalProperties
 # — Gemini structured output nie przyjmuje tego pola w każdym wariancie.
 STRUCTURE = {
@@ -95,6 +100,21 @@ STRUCTURE = {
                              "description": "0 gdy brak na paragonie"},
         "fuel_total": {"type": "number"},
         "currency": {"type": "string", "description": "Kod ISO, np. PLN"},
+        "fleet_groups": {
+            "type": "array",
+            "description": "Tylko dowód wydania FLOTA: każda pozycja "
+                           "'Nr grupy / Ilość / Wartość'. Inaczej []",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "group": {"type": "string",
+                              "description": "Nr grupy z zerami, np. '0003'"},
+                    "quantity": {"type": "number"},
+                    "value": {"type": "number"},
+                },
+                "required": ["group", "quantity", "value"],
+            },
+        },
         "non_fuel_items": {
             "type": "array",
             "items": {
@@ -108,7 +128,7 @@ STRUCTURE = {
         },
     },
     "required": ["receipt_type", "date", "currency", "fuel_volume_l",
-                 "fuel_total", "non_fuel_items"],
+                 "fuel_total", "non_fuel_items", "fleet_groups"],
 }
 
 PROMPT = """Przeanalizuj zdjęcie paragonu ze stacji paliw (najpewniej Polska).
@@ -117,7 +137,8 @@ Rozpoznaj format:
    litrami i ceną za litr; sekcja VAT.
 2. "DOWÓD WYDANIA - KARTA FLOTA ORLEN" (niefiskalny) — pola: Kwota,
    Ilość (litry), Stan licznika (przebieg w km), bez ceny za litr
-   i bez nazwy paliwa.
+   i bez nazwy paliwa. Może mieć KILKA pozycji "Nr grupy / Ilość /
+   Wartość" — wypisz każdą osobno w fleet_groups (nie sumuj ich).
 Wyciągnij dane wg schematu. Liczby z kropką dziesiętną, bez jednostek.
 odometer_km wypełnij TYLKO gdy paragon ma stan licznika/przebieg — inaczej 0.
 fuel_price_per_l = 0, gdy ceny za litr nie ma wprost na paragonie.
@@ -298,11 +319,53 @@ def _canon_place(place: str | None) -> str | None:
     return place.title() if place.isupper() else place
 
 
+def _split_fleet_groups(groups) -> tuple | None:
+    """Pozycje grup z dowodu FLOTA → (litry, kwota paliwa, pozycje
+    niepaliwowe). None = nie wiadomo, co jest paliwem (brak grup albo brak
+    grupy paliwowej przy nieznanych numerach), wtedy normalize() zostaje przy
+    polach fuel_* z modelu. Dowód z samymi znanymi grupami niepaliwowymi
+    zostawia paliwo puste."""
+    if not isinstance(groups, list):
+        return None
+    volume = total = 0.0
+    has_unknown = False
+    others: list[dict] = []
+    for g in groups:
+        if not isinstance(g, dict):
+            continue
+        raw = g.get("group")
+        if isinstance(raw, float):
+            raw = int(raw)
+        digits = re.sub(r"\D", "", str(raw or ""))
+        value = _num(g.get("value"))
+        if not digits or not value:
+            continue
+        code = digits.zfill(4)
+        if code in FLEET_FUEL_GROUPS:
+            volume += _num(g.get("quantity")) or 0
+            total += value
+        else:
+            has_unknown = has_unknown or code not in FLEET_GROUP_NAMES
+            others.append({
+                "description": FLEET_GROUP_NAMES.get(code, f"Grupa {code}"),
+                "total": value})
+    if not total and (has_unknown or not others):
+        return None
+    return round(volume, 3) or None, round(total, 2) or None, others
+
+
 def normalize(parsed: dict, default_fuel_type: str = "PB95") -> dict:
     """Surowy wynik modelu → pola formularza tankowania + wydatek Płyny."""
     volume = _num(parsed.get("fuel_volume_l"))
     price = _num(parsed.get("fuel_price_per_l"))
     total = _num(parsed.get("fuel_total"))
+    non_fuel = parsed.get("non_fuel_items") or []
+    fleet = _split_fleet_groups(parsed.get("fleet_groups"))
+    if fleet:
+        # Grupy są pewniejsze niż fuel_*/non_fuel_items: model potrafi wziąć
+        # łączną Kwotę dowodu za paliwo.
+        volume, total, non_fuel = fleet
+        price = None
     # Dowód wydania FLOTA nie ma ceny/L; paragon bywa też bez sumy paliwa.
     if total and volume and not price:
         price = round(total / volume, 3)
@@ -314,7 +377,7 @@ def normalize(parsed: dict, default_fuel_type: str = "PB95") -> dict:
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
         dt = f"{date}T{time if re.fullmatch(r'[0-2]\d:[0-5]\d', time) else '12:00'}"
     items = []
-    for i in parsed.get("non_fuel_items") or []:
+    for i in non_fuel:
         cost = _num(i.get("total"))
         desc = (i.get("description") or "").strip()
         if cost and desc:

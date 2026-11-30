@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- **Dowód wydania FLOTA z kilkoma grupami**: do tankowania (i limitu firmy) trafia tylko paliwo (grupa 0003). Płyny (grupa 0012) są proponowane jako osobny wydatek „Płyny".
+- **Skan paragonu**: osobne przyciski „Zrób zdjęcie" i „Z galerii".
+
 ## 1.0.0
 
 - **Wersja 1.0.0** — uznana za stabilną; bez zmian w działaniu.
