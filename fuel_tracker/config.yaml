@@ -1,5 +1,5 @@
 name: Fuel Tracker
-version: "1.1.0"
+version: "1.1.1"
 slug: fuel_tracker
 description: >-
   Dziennik tankowań i wydatków samochodu.
@@ -18,7 +18,7 @@ map:
   - share:rw
 ingress: true
 ingress_port: 8098
-panel_icon: mdi:gas-station
+panel_icon: fav:gas-station
 options:
   vehicle_name: "Mój samochód"
   tank_capacity_l: 50.0

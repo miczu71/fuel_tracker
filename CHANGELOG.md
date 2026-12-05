@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Ikona w pasku bocznym HA: `fav:gas-station` zamiast `mdi:gas-station`. Wymaga własnego zestawu ikon `fav:` w Home Assistant; bez niego pozycja menu nie ma ikony.
+
 ## 1.1.0
 
 - **Dowód wydania FLOTA z kilkoma grupami**: do tankowania (i limitu firmy) trafia tylko paliwo (grupa 0003). Płyny (grupa 0012) są proponowane jako osobny wydatek „Płyny".
