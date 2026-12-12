@@ -10,7 +10,7 @@ from pathlib import Path
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from . import __version__, backup, csv_io, db as dbm, ha_client, notifications
-from . import prices, queries
+from . import import_status, queries
 from . import settings as settingsm
 from .publisher import MQTTPublisher, device_id_for_vehicle
 from .web import create_app
@@ -175,7 +175,9 @@ def main() -> None:
         c = dbm.get_conn(db_path)
         try:
             region = settingsm.get_settings(c)["price_region"]
-            if prices.refresh(c, region):
+            fetched, status = import_status.refresh(c, region)
+            mqtt_pub.publish_import_status(status)
+            if fetched:
                 publish_sensors()
         except Exception:
             logger.exception("Odświeżenie cen paliw nieudane")

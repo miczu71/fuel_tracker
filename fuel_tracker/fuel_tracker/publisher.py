@@ -19,6 +19,7 @@ _DEVICE_ID = "fuel_tracker"
 _AVAIL_TOPIC = "fuel_tracker/availability"
 _STATE_PREFIX = "fuel_tracker/sensors"
 _DISC_PREFIX = "homeassistant"
+_STATUS_ATTRS_TOPIC = f"{_STATE_PREFIX}/last_ok/attributes"
 
 
 class _Sensor(NamedTuple):
@@ -109,6 +110,32 @@ def _discovery_topics(device_id: str) -> list[str]:
     return [_disc_topic(device_id, s.slug) for s in _SENSORS]
 
 
+def _device(device_id: str, device_name: str, version: str) -> dict:
+    return {
+        "identifiers": [device_id],
+        "name": device_name,
+        "manufacturer": "Custom",
+        "model": "fuel_tracker",
+        "sw_version": version,
+    }
+
+
+def status_discovery_payload(device_name: str, version: str) -> dict:
+    """Discovery „Ostatni udany import” — encja add-onu, nie pojazdu: zawsze
+    na urządzeniu aktywnego auta i poza _SENSORS, więc publish() jej nie
+    nadpisuje, a unpublish_device() nie usuwa."""
+    return {
+        "name": "Ostatni udany import",
+        "unique_id": f"{_DEVICE_ID}_last_ok",
+        "default_entity_id": f"sensor.{_DEVICE_ID}_last_ok",
+        "state_topic": _state_topic(_DEVICE_ID, "last_ok"),
+        "json_attributes_topic": _STATUS_ATTRS_TOPIC,
+        "availability_topic": _AVAIL_TOPIC,
+        "device_class": "timestamp",
+        "device": _device(_DEVICE_ID, device_name, version),
+    }
+
+
 def render_values(values: dict) -> dict[str, str]:
     """Mapa slug → payload; brakujące wartości publikujemy jako 'unknown'.
 
@@ -137,13 +164,7 @@ def render_values(values: dict) -> dict[str, str]:
 def discovery_payloads(device_id: str, device_name: str,
                        version: str) -> dict[str, dict]:
     """Mapa topic → payload discovery (wydzielone dla testów)."""
-    device = {
-        "identifiers": [device_id],
-        "name": device_name,
-        "manufacturer": "Custom",
-        "model": "fuel_tracker",
-        "sw_version": version,
-    }
+    device = _device(device_id, device_name, version)
     payloads: dict[str, dict] = {}
     for s in _SENSORS:
         p: dict = {
@@ -185,6 +206,7 @@ class MQTTPublisher:
         # tego nowe sensory wisiały jako "unknown" do kolejnego ticku (15 min).
         self._last_values: dict[str, dict] = {}
         self._device_names: dict[str, str] = {}
+        self._last_status: dict | None = None
 
         self._client = mqtt.Client(client_id=_DEVICE_ID, clean_session=True)
         if user:
@@ -214,6 +236,8 @@ class MQTTPublisher:
                 logger.info(
                     "MQTT: opublikowano discovery + stan zaległy sprzed "
                     "połączenia (%d urządzeń)", len(self._last_values))
+            if self._last_status is not None:
+                self._publish_status(self._last_status)
         else:
             logger.error("MQTT connect nieudany (rc=%d)", rc)
 
@@ -237,6 +261,29 @@ class MQTTPublisher:
             return
         self._publish_discovery(device_id, device_name)
         self._publish_values(device_id, values)
+        # discovery statusu niesie nazwę urządzenia — po zmianie auta też nową
+        if device_id == _DEVICE_ID and self._last_status is not None:
+            self._publish_status(self._last_status)
+
+    def publish_import_status(self, status: dict) -> None:
+        """Wynik przebiegu z import_status.record()."""
+        self._last_status = status
+        if self._connected:
+            self._publish_status(status)
+
+    def _publish_status(self, status: dict) -> None:
+        name = self._device_names.get(_DEVICE_ID, self._device_name)
+        self._client.publish(
+            _disc_topic(_DEVICE_ID, "last_ok"),
+            json.dumps(status_discovery_payload(name, self._version)),
+            retain=True)
+        # dla timestampu HA rozumie „None”, nie „unknown”
+        self._client.publish(_state_topic(_DEVICE_ID, "last_ok"),
+                             str(status["last_ok"]), retain=True)
+        self._client.publish(_STATUS_ATTRS_TOPIC,
+                             json.dumps(status["last_ok_attrs"],
+                                        ensure_ascii=False),
+                             retain=True)
 
     def unpublish_device(self, device_id: str) -> None:
         """Czyści retained discovery configs urządzenia — HA usuwa jego encje.

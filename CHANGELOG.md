@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Nowa encja „Ostatni udany import” (`sensor.fuel_tracker_last_ok`): czas ostatniego udanego pobrania cen paliw, z atrybutami `last_attempt` i `last_error`. Czas przeżywa restart, a nieudane pobranie go nie przesuwa.
+
 ## 1.1.1
 
 - Ikona w pasku bocznym HA: `fav:gas-station` zamiast `mdi:gas-station`. Wymaga własnego zestawu ikon `fav:` w Home Assistant; bez niego pozycja menu nie ma ikony.
