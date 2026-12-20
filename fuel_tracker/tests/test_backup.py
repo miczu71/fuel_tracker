@@ -1,6 +1,5 @@
 """Kopia zapasowa (0.10.0): nocny backup .db+attachments, restore, JSON export/import."""
 import sqlite3
-import tarfile
 from pathlib import Path
 
 import pytest
@@ -28,11 +27,7 @@ def test_nightly_backup_creates_db_snapshot_and_attachments_archive(tmp_path):
     backups = Path(share_dir) / "backups"
     db_backups = list(backups.glob("fuel_tracker-*.db"))
     assert len(db_backups) == 1
-    tar_backups = list(backups.glob("fuel_tracker-attachments-*.tar.gz"))
-    assert len(tar_backups) == 1
-    with tarfile.open(tar_backups[0]) as tf:
-        names = tf.getnames()
-    assert any("receipt1.jpg" in n for n in names)
+    assert list(backups.glob("*.tar.gz")) == []
 
 
 def test_current_schema_version_matches_migrations_length():
@@ -57,7 +52,7 @@ def test_list_backups_returns_sorted_with_size_excludes_pre_restore_subfolder(tm
     assert rows[0]["created_at"] == "2026-02-15"
 
 
-def test_nightly_backup_retention_prunes_old_files_for_both_artifact_types(tmp_path):
+def test_nightly_backup_retention_prunes_db_and_removes_old_archives(tmp_path):
     db_path, c = _make_db(tmp_path)
     c.close()
     share_dir = str(tmp_path / "share")
@@ -70,22 +65,10 @@ def test_nightly_backup_retention_prunes_old_files_for_both_artifact_types(tmp_p
         (backups / f"fuel_tracker-202601{day:02d}.db").write_text("old")
         (backups / f"fuel_tracker-attachments-202601{day:02d}.tar.gz").write_text("old")
 
-    backup.nightly_backup(db_path, share_dir, keep=3, keep_attachments=2)
+    backup.nightly_backup(db_path, share_dir, keep=3)
 
     assert len(list(backups.glob("fuel_tracker-*.db"))) == 3
-    assert len(list(backups.glob("fuel_tracker-attachments-*.tar.gz"))) == 2
-
-
-def test_nightly_backup_without_attachments_dir_skips_archive_gracefully(tmp_path):
-    db_path, c = _make_db(tmp_path)
-    c.close()
-    share_dir = str(tmp_path / "share")
-
-    backup.nightly_backup(db_path, share_dir)
-
-    backups = Path(share_dir) / "backups"
-    assert len(list(backups.glob("fuel_tracker-*.db"))) == 1
-    assert list(backups.glob("fuel_tracker-attachments-*.tar.gz")) == []
+    assert len(list(backups.glob("fuel_tracker-attachments-*.tar.gz"))) == 0
 
 
 class FakeFileStorage:

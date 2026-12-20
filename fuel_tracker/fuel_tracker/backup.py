@@ -1,4 +1,4 @@
-"""Kopia zapasowa (0.10.0): nocny backup .db+attachments, restore, eksport/import JSON.
+"""Kopia zapasowa (0.10.0): nocny backup .db, restore, eksport/import JSON.
 
 VACUUM INTO robi spójny snapshot bazy bez zatrzymywania add-onu. Restore
 zawsze poprzedza safety_snapshot() bieżącej bazy — nigdy nie tracimy danych
@@ -11,7 +11,6 @@ import os
 import re
 import shutil
 import sqlite3
-import tarfile
 from datetime import datetime
 from pathlib import Path
 
@@ -184,8 +183,7 @@ def import_json(conn: sqlite3.Connection, payload: dict) -> dict:
     return {"tables_imported": {t: len(tables.get(t, [])) for t in _ALL_TABLES}}
 
 
-def nightly_backup(db_path: str, share_dir: str, keep: int = 7,
-                   keep_attachments: int = 7) -> None:
+def nightly_backup(db_path: str, share_dir: str, keep: int = 7) -> None:
     backups = Path(share_dir) / "backups"
     backups.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d")
@@ -203,16 +201,6 @@ def nightly_backup(db_path: str, share_dir: str, keep: int = 7,
     for f in old:
         f.unlink(missing_ok=True)
 
-    attach_dir = Path(share_dir) / "attachments"
-    if attach_dir.is_dir():
-        tar_target = backups / f"fuel_tracker-attachments-{stamp}.tar.gz"
-        try:
-            with tarfile.open(tar_target, "w:gz") as tf:
-                tf.add(attach_dir, arcname="attachments")
-            logger.info("Backup załączników: %s", tar_target)
-        except Exception:
-            logger.exception("Backup załączników nieudany")
-        old_tar = sorted(
-            backups.glob("fuel_tracker-attachments-*.tar.gz"))[:-keep_attachments]
-        for f in old_tar:
-            f.unlink(missing_ok=True)
+    # Archiwa zdjęć sprzed 1.2.1 — zdjęcia są w backupie HA (folder share).
+    for f in backups.glob("fuel_tracker-attachments-*.tar.gz"):
+        f.unlink(missing_ok=True)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- Nocna kopia nie tworzy już archiwum zdjęć paragonów (`fuel_tracker-attachments-*.tar.gz`), a pozostałe archiwa usuwa. Zdjęcia są w backupie HA (folder `share`). Nocna kopia bazy `.db` bez zmian.
+
 ## 1.2.0
 
 - Nowa encja „Ostatni udany import” (`sensor.fuel_tracker_last_ok`): czas ostatniego udanego pobrania cen paliw, z atrybutami `last_attempt` i `last_error`. Czas przeżywa restart, a nieudane pobranie go nie przesuwa.

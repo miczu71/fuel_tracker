@@ -122,8 +122,9 @@ pełnymi bakami, sensory MQTT discovery i mobilny web UI po polsku przez ingress
   każdym przywróceniem), upload własnego pliku `.db` do przywrócenia
   (auto-migruje starszy schemat). Osobno: pełny eksport/import **JSON**
   wszystkich danych naraz (wymaga identycznej wersji add-onu — inaczej
-  użyj pliku `.db`, który migruje automatycznie). Nocny backup obejmuje
-  teraz też zdjęcia paragonów (`attachments/`, osobne archiwum `.tar.gz`).
+  użyj pliku `.db`, który migruje automatycznie). Zdjęcia paragonów
+  (`attachments/`) nie są archiwizowane przez add-on — obejmuje je backup HA
+  (folder `share`).
 - **PWA — dodaj do ekranu głównego (od 0.10.0)** — z aplikacji mobilnej
   HA (webview niesie autoryzację ingress) można dodać skrót do add-onu
   na ekran główny telefonu, otwierający od razu formularz tankowania.
