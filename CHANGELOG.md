@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- Zdjęcia paragonów są zmniejszane przy zapisie (dłuższy bok 2000 px, JPEG 85, bez EXIF). Zapisane wcześniej zmniejszają się przy pierwszym starcie. Na armv7 bez zmian.
+
 ## 1.2.1
 
 - Nocna kopia nie tworzy już archiwum zdjęć paragonów (`fuel_tracker-attachments-*.tar.gz`), a pozostałe archiwa usuwa. Zdjęcia są w backupie HA (folder `share`). Nocna kopia bazy `.db` bez zmian.

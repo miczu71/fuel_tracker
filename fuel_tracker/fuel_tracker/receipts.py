@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import uuid
 from datetime import datetime
@@ -48,6 +49,7 @@ from . import ha_client, vision
 logger = logging.getLogger(__name__)
 
 _ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+_MAX_SIDE = 2000
 
 # Modele wypróbowywane po kolei na ogniwach gemini/llmvision, gdy pierwszy
 # padnie (wyczerpana dzienna quota konkretnego modelu itp.) — paragon FLOTA
@@ -169,7 +171,49 @@ def save_upload(file_storage, attach_dir: Path) -> str:
     name = f"{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:8]}{ext}"
     attach_dir.mkdir(parents=True, exist_ok=True)
     file_storage.save(str(attach_dir / name))
-    return name
+    shrunk = shrink_image(attach_dir / name)
+    if shrunk != name:
+        (attach_dir / name).unlink()
+    return shrunk
+
+
+def shrink_image(path: Path) -> str:
+    """Zmniejsza zdjęcie do _MAX_SIDE px i zapisuje jako JPEG; zwraca nazwę
+    pliku. JPEG mieszczący się w limicie zostaje nietknięty (bez kolejnych
+    strat przy każdym starcie). Błąd = oryginał zostaje. Przy zmianie
+    rozszerzenia oryginał kasuje wywołujący."""
+    target = path.with_suffix(".jpg")
+    tmp = path.with_suffix(".tmp")
+    try:
+        from PIL import Image, ImageOps  # brak koła dla armv7
+
+        with Image.open(path) as img:
+            if img.format == "JPEG" and max(img.size) <= _MAX_SIDE:
+                return path.name
+            out = ImageOps.exif_transpose(img).convert("RGB")
+        out.thumbnail((_MAX_SIDE, _MAX_SIDE))
+        out.save(tmp, "JPEG", quality=85, optimize=True)
+        os.replace(tmp, target)
+        return target.name
+    except Exception:
+        logger.warning("Nie udało się zmniejszyć %s", path.name, exc_info=True)
+        tmp.unlink(missing_ok=True)
+        return path.name
+
+
+def shrink_stored(conn, attach_dir: Path) -> None:
+    """Zmniejsza zdjęcia zapisane przed 1.3.0 (idempotentne)."""
+    if not attach_dir.is_dir():
+        return
+    for path in sorted(attach_dir.iterdir()):
+        if path.suffix.lower() not in _ALLOWED_EXT:
+            continue
+        name = shrink_image(path)
+        if name != path.name:
+            conn.execute("UPDATE attachments SET filename = ? WHERE filename = ?",
+                         (name, path.name))
+            conn.commit()
+            path.unlink()  # po commicie: baza nigdy nie wskazuje w próżnię
 
 
 def _llmvision_attempt(image_path: str, provider: str, model: str) -> dict | None:

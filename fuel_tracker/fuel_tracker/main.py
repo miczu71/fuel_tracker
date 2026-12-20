@@ -9,7 +9,7 @@ from pathlib import Path
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from . import __version__, backup, csv_io, db as dbm, ha_client, notifications
+from . import __version__, backup, csv_io, db as dbm, ha_client, notifications, receipts
 from . import import_status, queries
 from . import settings as settingsm
 from .publisher import MQTTPublisher, device_id_for_vehicle
@@ -93,6 +93,7 @@ def main() -> None:
         conn, int(settingsm.get_settings(conn).get("active_vehicle_id") or 0))
     active_vehicle = dbm.get_vehicle(conn, active_id) if active_id else None
     active_vehicle_name = active_vehicle["name"] if active_vehicle else vehicle_name
+    receipts.shrink_stored(conn, Path(share_dir) / "attachments")
     conn.close()
 
     auto_import_share(db_path, active_id, share_dir, default_fuel)
